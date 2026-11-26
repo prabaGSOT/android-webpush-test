@@ -1,0 +1,88 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Android Web Push Test</title>
+</head>
+<body>
+    <h2>Android Web Push Test</h2>
+
+    <button id="subscribeBtn">Enable Notifications</button>
+
+    <pre id="output"></pre>
+
+    <script>
+        // Replace this with your VAPID PUBLIC key later.
+        const VAPID_PUBLIC_KEY = "YOUR_VAPID_PUBLIC_KEY";
+
+        const output = document.getElementById("output");
+
+        function log(message) {
+            output.textContent += message + "\n";
+        }
+
+        function urlBase64ToUint8Array(base64String) {
+            const padding = "=".repeat(
+                (4 - base64String.length % 4) % 4
+            );
+
+            const base64 = (base64String + padding)
+                .replace(/-/g, "+")
+                .replace(/_/g, "/");
+
+            const rawData = window.atob(base64);
+
+            return Uint8Array.from(
+                [...rawData].map(char => char.charCodeAt(0))
+            );
+        }
+
+        document.getElementById("subscribeBtn")
+            .addEventListener("click", async () => {
+                try {
+                    if (!("serviceWorker" in navigator)) {
+                        throw new Error("Service Worker not supported");
+                    }
+
+                    if (!("PushManager" in window)) {
+                        throw new Error("Push API not supported");
+                    }
+
+                    const permission =
+                        await Notification.requestPermission();
+
+                    if (permission !== "granted") {
+                        throw new Error("Notification permission denied");
+                    }
+
+                    const registration =
+                        await navigator.serviceWorker.register("./sw.js");
+
+                    await navigator.serviceWorker.ready;
+
+                    const existing =
+                        await registration.pushManager.getSubscription();
+
+                    const subscription = existing ||
+                        await registration.pushManager.subscribe({
+                            userVisibleOnly: true,
+                            applicationServerKey:
+                                urlBase64ToUint8Array(VAPID_PUBLIC_KEY)
+                        });
+
+                    log("Push subscription created successfully!");
+
+                    log(JSON.stringify(
+                        subscription.toJSON(), null, 2
+                    ));
+
+                } catch (error) {
+                    log("ERROR: " + error.message);
+                    console.error(error);
+                }
+            });
+    </script>
+</body>
+</html>
