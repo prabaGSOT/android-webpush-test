@@ -1,0 +1,11 @@
+
+{
+    "name": "GSOT Web Push",
+    "short_name": "GSOT",
+    "description": "GSOT Store Notifications",
+    "start_url": "./",
+    "scope": "./",
+    "display": "standalone",
+    "background_color": "#ffffff",
+    "theme_color": "#ffffff"   
+}
