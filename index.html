@@ -1,4 +1,4 @@
-
+```html
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -10,17 +10,22 @@
     <h2>Android Web Push Test</h2>
 
     <button id="subscribeBtn">Enable Notifications</button>
+    <button id="deleteBtn">Delete Subscription</button>
 
     <pre id="output"></pre>
 
     <script>
-        // Replace this with your VAPID PUBLIC key later.
-        const VAPID_PUBLIC_KEY = "BE1smo4ucc5gN7EFdOBtsxQWXA-GhdjuGXv0FmWoT7dwZ5zUW-TiPnw2NKWjAsTUclNLH3ZKkBEX5hl1WS_aGPc";
+        const VAPID_PUBLIC_KEY =
+            "BE1smo4ucc5gN7EFdOBtsxQWXA-GhdjuGXv0FmWoT7dwZ5zUW-TiPnw2NKWjAsTUclNLH3ZKkBEX5hl1WS_aGPc";
 
         const output = document.getElementById("output");
 
         function log(message) {
             output.textContent += message + "\n";
+        }
+
+        function clearLog() {
+            output.textContent = "";
         }
 
         function urlBase64ToUint8Array(base64String) {
@@ -39,50 +44,105 @@
             );
         }
 
+        async function getRegistration() {
+            if (!("serviceWorker" in navigator)) {
+                throw new Error("Service Worker not supported");
+            }
+
+            if (!("PushManager" in window)) {
+                throw new Error("Push API not supported");
+            }
+
+            const registration =
+                await navigator.serviceWorker.register("./sw.js");
+
+            return await navigator.serviceWorker.ready;
+        }
+
+        // ENABLE NOTIFICATIONS
         document.getElementById("subscribeBtn")
             .addEventListener("click", async () => {
+
+                clearLog();
+
                 try {
-                    if (!("serviceWorker" in navigator)) {
-                        throw new Error("Service Worker not supported");
-                    }
-
-                    if (!("PushManager" in window)) {
-                        throw new Error("Push API not supported");
-                    }
-
                     const permission =
                         await Notification.requestPermission();
 
                     if (permission !== "granted") {
-                        throw new Error("Notification permission denied");
+                        throw new Error(
+                            "Notification permission denied"
+                        );
                     }
 
-                    const registration =
-                        await navigator.serviceWorker.register("./sw.js");
+                    const registration = await getRegistration();
 
-                    await navigator.serviceWorker.ready;
-
-                    const existing =
+                    let subscription =
                         await registration.pushManager.getSubscription();
 
-                    const subscription = existing ||
-                        await registration.pushManager.subscribe({
-                            userVisibleOnly: true,
-                            applicationServerKey:
-                                urlBase64ToUint8Array(VAPID_PUBLIC_KEY)
-                        });
+                    if (subscription) {
+                        log("Existing subscription found.");
+                        log("Reusing existing subscription.");
+                    } else {
+                        subscription =
+                            await registration.pushManager.subscribe({
+                                userVisibleOnly: true,
+                                applicationServerKey:
+                                    urlBase64ToUint8Array(
+                                        VAPID_PUBLIC_KEY
+                                    )
+                            });
 
-                    log("Push subscription created successfully!");
+                        log("New subscription created successfully!");
+                    }
+
+                    log("\nSubscription Details:");
 
                     log(JSON.stringify(
                         subscription.toJSON(), null, 2
                     ));
+
+                    log("\nStatus: ENABLED");
 
                 } catch (error) {
                     log("ERROR: " + error.message);
                     console.error(error);
                 }
             });
+
+        // DELETE EXISTING SUBSCRIPTION
+        document.getElementById("deleteBtn")
+            .addEventListener("click", async () => {
+
+                clearLog();
+
+                try {
+                    const registration = await getRegistration();
+
+                    const subscription =
+                        await registration.pushManager.getSubscription();
+
+                    if (!subscription) {
+                        log("No existing subscription found.");
+                        return;
+                    }
+
+                    const result = await subscription.unsubscribe();
+
+                    if (result) {
+                        log("Existing subscription deleted successfully!");
+                        log("Status: DISABLED");
+                    } else {
+                        log("Subscription could not be deleted.");
+                    }
+
+                } catch (error) {
+                    log("ERROR: " + error.message);
+                    console.error(error);
+                }
+            });
+
     </script>
 </body>
 </html>
+```
