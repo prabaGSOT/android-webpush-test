@@ -1,22 +1,29 @@
 
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <meta name="viewport"
+          content="width=device-width, initial-scale=1.0">
 
     <title>GSOT Web Push Test</title>
 
     <!-- PWA Manifest -->
-    <link rel="manifest" href="./manifest.webmanifest">
+    <link rel="manifest"
+          href="./manifest.webmanifest">
 
-    <!-- Apple iOS support -->
-    <meta name="apple-mobile-web-app-capable" content="yes">
-    <meta name="apple-mobile-web-app-title" content="GSOT">
-    <meta name="apple-mobile-web-app-status-bar-style" content="default">
-    <link rel="apple-touch-icon" href="./icons/icon-192.png">
+    <!-- Apple iOS Support -->
+    <meta name="apple-mobile-web-app-capable"
+          content="yes">
 
-    <meta name="theme-color" content="#ffffff">
+    <meta name="apple-mobile-web-app-title"
+          content="GSOT">
+
+    <meta name="apple-mobile-web-app-status-bar-style"
+          content="default">
+
 </head>
 
 <body>
@@ -25,44 +32,67 @@
 
     <p id="platform"></p>
 
-    <button id="subscribeBtn">Enable Notifications</button>
+    <button id="subscribeBtn">
+        Enable Notifications
+    </button>
 
-    <button id="deleteBtn">Delete Subscription</button>
+    <button id="deleteBtn">
+        Delete Subscription
+    </button>
 
     <pre id="output"></pre>
+
 
     <script>
 
         const VAPID_PUBLIC_KEY =
             "BE1smo4ucc5gN7EFdOBtsxQWXA-GhdjuGXv0FmWoT7dwZ5zUW-TiPnw2NKWjAsTUclNLH3ZKkBEX5hl1WS_aGPc";
 
-        const output = document.getElementById("output");
 
-        const platformElement =
-            document.getElementById("platform");
+        const output =
+            document.getElementById("output");
+
+
+        // PLATFORM DETECTION
 
         const isIOS =
             /iphone|ipad|ipod/i.test(navigator.userAgent) ||
             (navigator.platform === "MacIntel" &&
              navigator.maxTouchPoints > 1);
 
+
+        const isAndroid =
+            /android/i.test(navigator.userAgent);
+
+
         const isStandalone =
-            window.matchMedia("(display-mode: standalone)").matches ||
+            window.matchMedia(
+                "(display-mode: standalone)"
+            ).matches ||
             window.navigator.standalone === true;
 
-        platformElement.textContent =
+
+        document.getElementById("platform").textContent =
             isIOS ? "Platform: Apple iOS" :
-            /android/i.test(navigator.userAgent)
-                ? "Platform: Android"
-                : "Platform: Other";
+            isAndroid ? "Platform: Android" :
+            "Platform: Other";
+
+
+        // LOGGING
 
         function log(message) {
+
             output.textContent += message + "\n";
         }
 
+
         function clearLog() {
+
             output.textContent = "";
         }
+
+
+        // VAPID KEY CONVERSION
 
         function urlBase64ToUint8Array(base64String) {
 
@@ -77,28 +107,40 @@
             const rawData = window.atob(base64);
 
             return Uint8Array.from(
-                [...rawData].map(char => char.charCodeAt(0))
+                [...rawData].map(
+                    char => char.charCodeAt(0)
+                )
             );
         }
+
+
+        // SERVICE WORKER REGISTRATION
 
         async function getRegistration() {
 
             if (!("serviceWorker" in navigator)) {
-                throw new Error("Service Worker not supported");
+                throw new Error(
+                    "Service Worker not supported"
+                );
             }
 
             if (!("PushManager" in window)) {
-                throw new Error("Push API not supported");
+                throw new Error(
+                    "Push API not supported"
+                );
             }
 
             if (!("Notification" in window)) {
-                throw new Error("Notification API not supported");
+                throw new Error(
+                    "Notification API not supported"
+                );
             }
 
             await navigator.serviceWorker.register("./sw.js");
 
             return await navigator.serviceWorker.ready;
         }
+
 
         // ENABLE NOTIFICATIONS
 
@@ -109,19 +151,52 @@
 
                 try {
 
-                    // iOS requires Home Screen installation
+                    // STEP 1: iOS INSTALLATION CHECK
 
                     if (isIOS && !isStandalone) {
 
                         throw new Error(
-                            "On iPhone/iPad, open Safari, select Share > Add to Home Screen, then open GSOT from its Home Screen icon."
+                            "On iPhone/iPad, open Safari, " +
+                            "select Share > Add to Home Screen, " +
+                            "then open GSOT from the Home Screen."
                         );
                     }
 
-                    const registration = await getRegistration();
+
+                    // STEP 2: REQUEST PERMISSION FIRST
+                    // Do this immediately after button click.
+                    // Do not place an await before this call.
+
+                    const permission =
+                        await Notification.requestPermission();
+
+
+                    if (permission !== "granted") {
+
+                        throw new Error(
+                            "Notification permission denied"
+                        );
+                    }
+
+
+                    log("Notification permission granted.");
+
+
+                    // STEP 3: REGISTER SERVICE WORKER
+
+                    const registration =
+                        await getRegistration();
+
+
+                    log("Service Worker registered.");
+
+
+                    // STEP 4: CHECK EXISTING SUBSCRIPTION
 
                     let subscription =
-                        await registration.pushManager.getSubscription();
+                        await registration.pushManager
+                            .getSubscription();
+
 
                     if (subscription) {
 
@@ -130,14 +205,8 @@
 
                     } else {
 
-                        const permission =
-                            await Notification.requestPermission();
 
-                        if (permission !== "granted") {
-                            throw new Error(
-                                "Notification permission denied"
-                            );
-                        }
+                        // STEP 5: CREATE NEW SUBSCRIPTION
 
                         subscription =
                             await registration.pushManager.subscribe({
@@ -150,33 +219,41 @@
                                     )
                             });
 
-                        log("New subscription created successfully!");
-                    }
 
-                    // Check permission for an existing subscription too
-
-                    if (Notification.permission !== "granted") {
-                        throw new Error(
-                            "Notification permission is not granted."
+                        log(
+                            "New subscription created successfully!"
                         );
                     }
 
+
+                    // STEP 6: DISPLAY SUBSCRIPTION
+
                     log("\nSubscription Details:");
 
-                    log(JSON.stringify(
-                        subscription.toJSON(), null, 2
-                    ));
+                    log(
+                        JSON.stringify(
+                            subscription.toJSON(),
+                            null,
+                            2
+                        )
+                    );
+
 
                     log("\nPlatform: " +
-                        (isIOS ? "Apple iOS" : "Android / Other"));
+                        (isIOS ? "Apple iOS" :
+                         isAndroid ? "Android" : "Other"));
+
 
                     log("Status: ENABLED");
+
 
                 } catch (error) {
 
                     log("ERROR: " + error.message);
+
                     console.error(error);
                 }
+
             });
 
 
@@ -189,38 +266,56 @@
 
                 try {
 
-                    const registration = await getRegistration();
+                    const registration =
+                        await getRegistration();
+
 
                     const subscription =
-                        await registration.pushManager.getSubscription();
+                        await registration.pushManager
+                            .getSubscription();
+
 
                     if (!subscription) {
 
-                        log("No existing subscription found.");
+                        log(
+                            "No existing subscription found."
+                        );
+
                         return;
                     }
+
 
                     const result =
                         await subscription.unsubscribe();
 
+
                     if (result) {
 
-                        log("Existing subscription deleted successfully!");
+                        log(
+                            "Existing subscription deleted successfully!"
+                        );
+
                         log("Status: DISABLED");
 
                     } else {
 
-                        log("Subscription could not be deleted.");
+                        log(
+                            "Subscription could not be deleted."
+                        );
                     }
+
 
                 } catch (error) {
 
                     log("ERROR: " + error.message);
+
                     console.error(error);
                 }
+
             });
 
     </script>
 
 </body>
+
 </html>
